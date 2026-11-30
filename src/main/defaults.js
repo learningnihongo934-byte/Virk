@@ -42,7 +42,7 @@ const DEFAULTS = {
   ui: {
     theme: 'system', // system | light | dark
     layout: 'top', // top | bottom | left | right | none
-    items: ['nav', 'url', 'tabs', 'extensions', 'downloads', 'menu'],
+    items: ['nav', 'url', 'tabs', 'extensions', 'downloads', 'ai', 'menu'],
     bookmarksBar: true,
     barBackground: '', // any CSS background, e.g. a gradient or url(virk://newtab/bg.jpg)
     autoHide: false,
@@ -219,6 +219,27 @@ const DEFAULTS = {
     // [{ label, command, when: page|link|image|selection|video }]
     extra: [],
   },
+  ai: {
+    enabled: true,
+    backend: 'auto', // auto (cloud, then on-device) | cloud | local
+    url: 'https://virk-ai.skelr.workers.dev',
+    key: '',
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    think: false,
+    localModel: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
+    placement: 'right', // right | left | floating
+    width: 380,
+    float: { x: -1, y: -1, w: 400, h: 560 },
+    usePage: true,
+    useSelection: true,
+    useTabs: true,
+    maxPageChars: 14000,
+    autoRun: 'safe', // safe (others ask) | all | ask
+    translateTo: 'English',
+    systemPrompt: '',
+    saveHistory: true,
+    temperature: 0.4,
+  },
   plugins: { disabled: ['hello'] },
   extensions: { enabled: true, webStore: true },
   window: { width: 1280, height: 820 },
@@ -299,6 +320,26 @@ const SCHEMA = [
     ['pages.reader.css', 'code:css', 'Reader CSS'],
     ['pages.css', 'code:css', 'CSS for every page'],
     ['pages.js', 'code:js', 'JavaScript for every page'],
+  ]],
+  ['AI', [
+    ['ai.enabled', 'bool', 'AI sidebar'],
+    ['ai.backend', 'select', 'Where the AI runs', 'auto = your Cloudflare Worker, then the on-device model if the cloud fails or hits the daily cap.', ['auto', 'cloud', 'local']],
+    ['ai.url', 'text', 'Cloud Worker URL'],
+    ['ai.key', 'secret', 'Cloud key', 'The key for your virk-ai Worker. Without it, only on-device AI works.'],
+    ['ai.model', 'aimodel', 'Cloud model', 'Bigger thinks better but uses more of the 10,000 free daily neurons.'],
+    ['ai.think', 'bool', 'Let the model think first', 'Better answers on hard questions, roughly 5–10× the cost.'],
+    ['ai.localModel', 'localmodel', 'On-device model', 'Downloaded once, runs on your Mac\'s GPU, works offline.'],
+    ['ai.placement', 'select', 'Sidebar position', '', ['right', 'left', 'floating']],
+    ['ai.width', 'number', 'Sidebar width (px)'],
+    ['ai.usePage', 'bool', 'Let it read the current page'],
+    ['ai.useSelection', 'bool', 'Let it read selected text'],
+    ['ai.useTabs', 'bool', 'Let it see your open tabs'],
+    ['ai.maxPageChars', 'number', 'Max page characters sent'],
+    ['ai.autoRun', 'select', 'Browser actions', 'safe = tabs, navigation, scrolling and the like run on their own, everything else asks first.', ['safe', 'ask', 'all']],
+    ['ai.translateTo', 'text', 'Translate into'],
+    ['ai.temperature', 'number', 'Temperature (0–1)'],
+    ['ai.saveHistory', 'bool', 'Keep each tab\'s chat', 'Saved in ~/.virk/data/ai. Never in private windows.'],
+    ['ai.systemPrompt', 'code:text', 'System prompt', 'Empty = the built-in one. Commands and page context are added automatically.'],
   ]],
   ['Privacy', [
     ['privacy.adblock', 'bool', 'Block ads and trackers'],

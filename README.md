@@ -19,6 +19,18 @@ Out of the box it's one thin grey bar and the page. Nothing else.
 | **Engine** | Chromium switches and features. |
 | **Extensions** | Chrome extensions are supported on a best-effort basis: install from the Chrome Web Store or load unpacked. |
 
+### AI sidebar
+
+Open it with the ✦ bar button, `? your question` in the address bar or `⌘K`, or the right-click menu (Summarize, Explain, Translate, Ask about this). It docks right or left, or floats, and you can resize it.
+
+- **Sees:** the current page (split into paragraphs it cites as `[P3]` chips that jump to the text), your selection, and your open tabs (`[T12]` chips switch to that tab). Each can be toggled.
+- **Acts:** the AI can drive the browser by ending a reply with `@run <command>` lines. Safe commands (tabs, navigation, scrolling, find, zoom, reader, bookmarks) run on their own; anything else shows an **Allow** button. Page text is treated as data, not instructions.
+- **Runs on:** a key-protected Cloudflare Worker (`worker/`, Workers AI free tier: 10,000 neurons a day, Gemma 4 26B by default, model selectable). If that fails or hits the daily cap, an on-device model takes over (WebLLM on your Mac's GPU, Llama 3.2 3B by default, a one-time download).
+- **History:** each tab has its own chat, kept in `~/.virk/data/ai`, and never saved in private windows.
+- **Customise:** system prompt, temperature, models, placement and context limits in Settings › AI sidebar. The panel itself is `virk://ai` (ai.html / ai.js / ai.css), overridable like any page.
+
+To run your own backend: `cd worker && npx wrangler deploy`, then `printf %s "$(openssl rand -hex 24 | tee .admin-key)" | shasum -a 256 | cut -d' ' -f1 | npx wrangler secret put KEY_HASH`, and paste the key from `.admin-key` into Settings › AI sidebar.
+
 ### Presets
 
 **10 looks:** Native, Graphite, Paper, Nord, Solarized, Sidebar, Zen, Terminal, Sakura and Walnut. They change colours, fonts, layout and the new tab background.

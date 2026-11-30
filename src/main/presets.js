@@ -43,12 +43,12 @@ const LOOKS = [
     ['newtab', { background: 'color', color: '#fdf6e3', textColor: 'dark' }],
   ] },
   { id: 'sidebar', name: 'Sidebar', desc: 'Vertical tabs on the left with the address field on top.', set: [
-    ['ui.layout', 'left'], ['ui.sidebarWidth', 250], ['ui.items', ['nav', 'url', 'tabs', 'spacer', 'extensions', 'downloads', 'menu']],
+    ['ui.layout', 'left'], ['ui.sidebarWidth', 250], ['ui.items', ['nav', 'url', 'tabs', 'spacer', 'extensions', 'downloads', 'ai', 'menu']],
     ['ui.colors', col({ bar: '#e8e8ec', tabActive: '#ffffff' }, { bar: '#232326', tabActive: '#38383c' })],
     ['newtab', { background: 'gradient', gradient: 'linear-gradient(160deg, #f1f1f4 0%, #dcdce3 100%)', textColor: 'dark' }],
   ] },
   { id: 'zen', name: 'Zen', desc: 'The bar hides until your pointer touches the top. A quiet sage new tab.', set: [
-    ['ui.autoHide', true], ['ui.bookmarksBar', false], ['ui.items', ['nav', 'url', 'tabs', 'menu']],
+    ['ui.autoHide', true], ['ui.bookmarksBar', false], ['ui.items', ['nav', 'url', 'tabs', 'ai', 'menu']],
     ['newtab', { background: 'gradient', gradient: 'linear-gradient(180deg, #dfe6da 0%, #c4cfbd 100%)', textColor: 'dark', showTopSites: false, greeting: 'Breathe.' }],
   ] },
   { id: 'terminal', name: 'Terminal', desc: 'Monospace everything, square corners, black and phosphor green.', set: [

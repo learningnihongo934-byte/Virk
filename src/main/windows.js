@@ -52,6 +52,7 @@ class Tab {
     this.playing = false
     this.hoverUrl = ''
     this.opener = opts.opener || null
+    this.aiKey = opts.aiKey || Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
     const prefs = {
       session: win.session,
       preload: PAGE_PRELOAD,
@@ -107,6 +108,7 @@ class Tab {
       if (site.zoom) wc.setZoomFactor(site.zoom)
       else if ((store.get('pages.defaultZoom') || 1) !== 1 && Math.abs(wc.getZoomFactor() - 1) < 0.001) wc.setZoomFactor(store.get('pages.defaultZoom'))
       bus.emit('navigate', this.api(), url)
+      if (win.active === this) require('./ai').pushTab(win)
       this.update()
       data.session.save()
     })
@@ -314,7 +316,7 @@ class VWindow {
     const urls = opts.urls && opts.urls.length ? opts.urls : [null]
     for (const u of urls) {
       const item = typeof u === 'object' && u ? u : { url: u }
-      this.addTab(item.url || newTabUrl(), { background: true, pinned: item.pinned, focusUrl: !item.url })
+      this.addTab(item.url || newTabUrl(), { background: true, pinned: item.pinned, focusUrl: !item.url, aiKey: item.aiKey })
     }
     const ai = Math.min(Math.max(opts.active || 0, 0), this.tabs.length - 1)
     this.activate(this.tabs[ai])
@@ -351,7 +353,9 @@ class VWindow {
     if (!t) return
     if (this.htmlFs === t) return t.view.setBounds({ x: 0, y: 0, width, height })
     const i = this.insets
-    t.view.setBounds({ x: Math.round(i.left), y: Math.round(i.top), width: Math.max(0, Math.round(width - i.left - i.right)), height: Math.max(0, Math.round(height - i.top - i.bottom)) })
+    let r = { x: Math.round(i.left), y: Math.round(i.top), width: Math.max(0, Math.round(width - i.left - i.right)), height: Math.max(0, Math.round(height - i.top - i.bottom)) }
+    r = require('./ai').layout(this, r, { width, height })
+    t.view.setBounds(r)
   }
   setViewport(r) {
     if (!r) return
@@ -364,7 +368,7 @@ class VWindow {
     this.overlay = on
     const cv = this.win.contentView
     if (on) { cv.addChildView(this.chrome); this.chrome.webContents.focus() }
-    else if (this.active) cv.addChildView(this.active.view)
+    else if (this.active) { cv.addChildView(this.active.view); require('./ai').raise(this) }
   }
   setHtmlFullscreen(tab, on) {
     if (on) {
@@ -413,8 +417,9 @@ class VWindow {
     }
     this.active = tab
     if (this.overlay) cv.addChildView(tab.view, 0)
-    else cv.addChildView(tab.view)
+    else { cv.addChildView(tab.view); require('./ai').raise(this) }
     this.layout()
+    require('./ai').pushTab(this)
     if (!this.overlay) tab.wc.focus()
     if (!this.private) require('./extensions').selectTab(tab.wc)
     if (store.get('keys.vim') && this.mode !== 'passthrough') this.setMode(tab.editable ? 'insert' : 'normal', tab.editable)
@@ -535,7 +540,7 @@ class VWindow {
   snapshot() {
     return {
       tabs: this.tabs.map((t) => t.info()), active: this.active ? this.active.id : null,
-      mode: this.mode, vim: !!store.get('keys.vim'), private: this.private, fullscreen: this.win.isFullScreen(),
+      mode: this.mode, vim: !!store.get('keys.vim'), private: this.private, fullscreen: this.win.isFullScreen(), aiOpen: !!this.aiOpen,
       focused: this.win.isFocused(),
     }
   }
@@ -549,7 +554,7 @@ class VWindow {
   }
   serialize() {
     const b = this.win.getBounds()
-    return { bounds: b, active: Math.max(0, this.tabs.indexOf(this.active)), tabs: this.tabs.filter((t) => t.url && !isInternal(t.url) || /^virk:\/\/(settings|history|bookmarks|downloads)/.test(t.url)).map((t) => ({ url: t.url, pinned: t.pinned })) }
+    return { bounds: b, active: Math.max(0, this.tabs.indexOf(this.active)), tabs: this.tabs.filter((t) => t.url && !isInternal(t.url) || /^virk:\/\/(settings|history|bookmarks|downloads)/.test(t.url)).map((t) => ({ url: t.url, pinned: t.pinned, aiKey: t.aiKey })), ai: !!this.aiOpen }
   }
   api() {
     const w = this
@@ -584,12 +589,16 @@ function focused() {
 function fromWebContents(wc) {
   for (const w of wins) {
     if (w.chrome.webContents === wc) return { win: w, tab: w.active, chrome: true }
+    if (w.aiView && w.aiView.webContents === wc) return { win: w, tab: w.active, chrome: false, ai: true }
     for (const t of w.tabs) if (t.wc === wc) return { win: w, tab: t, chrome: false }
   }
   return null
 }
 function broadcastPages(name, payload) {
-  for (const w of wins) for (const t of w.tabs) if (/^virk:/.test(t.url) && !t.wc.isDestroyed()) t.wc.send('virk:event', name, payload)
+  for (const w of wins) {
+    for (const t of w.tabs) if (/^virk:/.test(t.url) && !t.wc.isDestroyed()) t.wc.send('virk:event', name, payload)
+    if (w.aiView && !w.aiView.webContents.isDestroyed()) w.aiView.webContents.send('virk:event', name, payload)
+  }
 }
 function broadcast(name, payload) { for (const w of wins) w.send(name, payload); broadcastPages(name, payload) }
 
@@ -599,6 +608,8 @@ store.on('change', () => {
   for (const w of wins) {
     w.pushSettings()
     w.applyWindowChrome()
+    if (w.aiOpen && !store.get('ai.enabled')) require('./ai').setOpen(w, false)
+    w.layout()
     if (!store.get('keys.vim') && w.mode !== 'insert') w.setMode('insert')
     else if (store.get('keys.vim') && w.mode === 'insert' && !(w.active && w.active.editable)) w.setMode('normal')
     w.pushState()

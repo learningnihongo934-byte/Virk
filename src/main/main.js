@@ -68,7 +68,10 @@ app.whenReady().then(async () => {
   const g = store.get('general')
   const saved = g.startup === 'restore' ? data.session.load() : null
   if (saved && saved.windows && saved.windows.length) {
-    for (const w of saved.windows) W.create({ bounds: w.bounds, urls: w.tabs, active: w.active })
+    for (const w of saved.windows) {
+      const nw = W.create({ bounds: w.bounds, urls: w.tabs, active: w.active })
+      if (w.ai && store.get('ai.enabled')) require('./ai').setOpen(nw, true)
+    }
   } else if (!pending.length) {
     W.create({ urls: [g.startup === 'homepage' ? g.homepage : null] })
   }

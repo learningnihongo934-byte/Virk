@@ -37,6 +37,13 @@ function fileFor(url) {
     if ((rel === 'custom.css' || rel === 'custom.js') && (safe || !fs.existsSync(path.join(P.ui, rel)))) return { empty: rel }
     return { file: pick(P.ui, P.bundledUI, rel) }
   }
+  if (host === 'vendor') {
+    // third-party browser libraries the built-in pages use (read-only allowlist)
+    const [lib, ...rest] = rel.split('/')
+    const VENDOR = { 'web-llm': () => path.dirname(require.resolve('@mlc-ai/web-llm')) }
+    if (!VENDOR[lib]) return { file: null }
+    return { file: within(VENDOR[lib](), rest.join('/') || 'index.js') }
+  }
   if (host === 'plugin') {
     const [name, ...rest] = rel.split('/')
     return { file: within(P.plugins, path.join(name, rest.join('/') || 'index.html')) }

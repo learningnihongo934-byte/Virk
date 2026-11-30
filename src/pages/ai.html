@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Virk AI sidebar. Rewrite it like any page: Settings › Interface files › ai.html / ai.js / ai.css. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Virk AI</title>
+  <link rel="stylesheet" href="virk://ai/pages.css">
+  <link rel="stylesheet" href="virk://ai/ai.css">
+  <style id="vars"></style>
+</head>
+<body>
+  <div id="grip"></div>
+  <header id="head">
+    <svg class="spark" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 2.2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/><path d="M12.3 9.6c.2 1.2.7 1.7 1.9 1.9-1.2.2-1.7.7-1.9 1.9-.2-1.2-.7-1.7-1.9-1.9 1.2-.2 1.7-.7 1.9-1.9z"/></svg>
+    <span class="title">Virk AI</span>
+    <span id="backend" class="badge"></span>
+    <span class="sp"></span>
+    <button class="ib" id="newchat" title="New chat for this tab"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg></button>
+    <button class="ib" id="more" title="More"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="3.5" cy="8" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/><circle cx="12.5" cy="8" r="1.1" fill="currentColor"/></svg></button>
+    <button class="ib" id="close" title="Close (or click the ✦ in the bar)"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4.5 4.5 7 7m0-7-7 7"/></svg></button>
+  </header>
+  <div id="menu" hidden>
+    <button data-m="settings">AI settings…</button>
+    <button data-m="clear">Clear this tab's chat</button>
+    <button data-m="download">Download on-device model</button>
+    <button data-m="forget">Remove downloaded model</button>
+  </div>
+  <div id="quick">
+    <button data-a="summarize">Summarize page</button>
+    <button data-a="explain">Explain selection</button>
+    <button data-a="translate">Translate selection</button>
+    <button data-a="findTab">Find a tab</button>
+  </div>
+  <main id="log"></main>
+  <footer>
+    <div class="inrow">
+      <textarea id="in" rows="1" placeholder="Ask about this page…" spellcheck="true"></textarea>
+      <button id="send" title="Send (↩)"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M4 7.2 8 3.2l4 4"/></svg></button>
+    </div>
+    <div id="ctx">
+      <label><input type="checkbox" id="cPage"> Page</label>
+      <label><input type="checkbox" id="cSel"> Selection</label>
+      <label><input type="checkbox" id="cTabs"> Tabs</label>
+      <span class="sp"></span>
+      <span id="status"></span>
+    </div>
+  </footer>
+  <script type="module" src="virk://ai/ai.js"></script>
+</body>
+</html>

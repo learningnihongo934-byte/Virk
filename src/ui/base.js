@@ -34,6 +34,7 @@
     globe: '<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c-2 2.4-2 8.8 0 11.2M8 2.4c2 2.4 2 8.8 0 11.2"/>',
     tab: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.6"/><path d="M2.5 6.2h11"/>', cmd: '<path d="m4 5 3 3-3 3M8.5 11.5h4"/>',
     clock: '<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.3"/>',
+    sparkle: '<path d="M7 2.2c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z"/><path d="M12.3 9.6c.2 1.2.7 1.7 1.9 1.9-1.2.2-1.7.7-1.9 1.9-.2-1.2-.7-1.7-1.9-1.9 1.2-.2 1.7-.7 1.9-1.9z"/>',
   }
   function icon(name, size = 16) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
@@ -290,7 +291,7 @@
   function suggestionRow(s, selected, onPick) {
     const ic = h('span', { class: 'ic' })
     if (s.favicon) ic.append(h('img', { src: s.favicon }))
-    else ic.append(icon({ search: 'search', suggestion: 'search', url: 'globe', history: 'clock', bookmark: 'star', tab: 'tab', command: 'cmd' }[s.type] || 'globe', 14))
+    else ic.append(icon({ search: 'search', suggestion: 'search', url: 'globe', history: 'clock', bookmark: 'star', tab: 'tab', command: 'cmd', ai: 'sparkle' }[s.type] || 'globe', 14))
     const sub = s.type === 'search' || s.type === 'suggestion' || s.type === 'command' ? '' : (s.url || '').replace(/^https?:\/\/(www\.)?/, '')
     const tag = s.type === 'tab' ? 'Switch to tab' : s.type === 'bookmark' ? 'Bookmark' : s.type === 'search' ? 'Search' : ''
     return h('div', { class: 'row-s' + (selected ? ' sel' : ''), onmousedown: (e) => { e.preventDefault(); onPick() } },
@@ -435,6 +436,10 @@
   Virk.register('spacer', { render: () => h('div', { class: 'spacer' }) })
   Virk.register('newtab', { render: () => btn('plus', 'New tab', () => V.run('tab.new')) })
   Virk.register('home', { render: () => btn(h('span', { html: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.8 7.4 8 3l5.2 4.4V13H9.6V9.8H6.4V13H2.8z"/></svg>', style: { display: 'flex' } }), 'Home', () => V.run('page.home')) })
+  Virk.register('ai', {
+    render: () => btn('sparkle', 'AI sidebar', () => V.run('ai.toggle')),
+    update(el) { el.classList.toggle('on', !!state.aiOpen); el.style.display = (S().ai || {}).enabled === false ? 'none' : '' },
+  })
   Virk.register('screenshot', { render: () => btn('download', 'Screenshot', () => V.run('page.screenshot')) })
   Virk.register('title', { small: false, render: () => h('div', { class: 'item-text', style: { flex: '1' } }), update(el, { tab }) { el.textContent = tab ? tab.title : '' } })
   Virk.register('status', { small: false, render: () => h('div', { class: 'item-text', style: { flex: '1' } }), update(el, { tab }) { el.textContent = (tab && tab.hoverUrl) || '' } })

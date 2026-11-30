@@ -74,6 +74,8 @@ function buildAppMenu() {
         item('Zoom In', 'zoom.in'), item('Zoom Out', 'zoom.out'), item('Actual Size', 'zoom.reset'),
         { type: 'separator' },
         item('Show/Hide Bar', 'ui.toggleBar'),
+        item('Show/Hide AI Sidebar', 'ai.toggle'),
+        item('Summarize Page with AI', 'ai.summarize'),
         { label: 'Bar Position', submenu: ['top', 'bottom', 'left', 'right', 'none'].map((p) => ({ label: p[0].toUpperCase() + p.slice(1), type: 'radio', checked: store.get('ui.layout') === p, click: run('ui.layout ' + p) })) },
         { label: 'Theme', submenu: ['system', 'light', 'dark'].map((p) => ({ label: p[0].toUpperCase() + p.slice(1), type: 'radio', checked: store.get('ui.theme') === p, click: run('ui.theme ' + p) })) },
         { type: 'separator' },
@@ -143,6 +145,7 @@ function pageMenu(win, tab, p) {
     t.push({ label: 'Open Link in New Window', click: () => W().create({ urls: [p.linkURL] }) })
     t.push({ label: 'Open Link in Private Window', click: () => W().create({ urls: [p.linkURL], private: true }) })
     t.push({ label: 'Copy Link', click: () => clipboard.writeText(p.linkURL) })
+    if (store.get('ai.enabled')) t.push({ label: 'Ask Virk AI About This Link', click: () => require('./ai').ask(win, { text: `What is likely at this link, based on the page? ${p.linkText ? '"' + p.linkText + '" ' : ''}${p.linkURL}` }) })
     if (p.linkText) t.push({ label: 'Copy Link Text', click: () => clipboard.writeText(p.linkText) })
     t.push(...extra('link'))
     sep()
@@ -173,6 +176,11 @@ function pageMenu(win, tab, p) {
     const sel = p.selectionText.trim()
     t.push({ role: 'copy' })
     t.push({ label: `Search for “${sel.length > 28 ? sel.slice(0, 28) + '…' : sel}”`, click: () => win.addTab(require('./resolve').resolve(sel.includes(' ') || !require('./resolve').looksLikeUrl(sel) ? store.get('search.engine').replace(/%s/g, encodeURIComponent(sel)) : sel), { after: tab }) })
+    if (store.get('ai.enabled')) {
+      t.push({ label: 'Explain with Virk AI', click: () => require('./ai').ask(win, { action: 'explain', text: sel }) })
+      t.push({ label: `Translate to ${store.get('ai.translateTo') || 'English'} with Virk AI`, click: () => require('./ai').ask(win, { action: 'translate', text: sel }) })
+      t.push({ label: 'Ask Virk AI About This…', click: () => require('./ai').ask(win, { action: 'aboutSelection', text: sel }) })
+    }
     t.push(...extra('selection'))
     sep()
   }
@@ -181,6 +189,11 @@ function pageMenu(win, tab, p) {
     t.push({ label: 'Forward', enabled: tab.wc.navigationHistory.canGoForward(), click: run('page.forward', ctx) })
     t.push({ label: 'Reload', click: run('page.reload', ctx) })
     sep()
+    if (store.get('ai.enabled')) {
+      t.push({ label: 'Summarize with Virk AI', click: run('ai.summarize', ctx) })
+      t.push({ label: 'Ask Virk AI About This Page', click: () => require('./ai').ask(win, { focus: true }) })
+      sep()
+    }
     t.push({ label: 'Reader View', click: run('reader.toggle', ctx) })
     t.push({ label: tab.dark ? 'Turn Off Dark Mode Here' : 'Dark Mode Here', click: run('dark.toggleSite', ctx) })
     t.push({ label: 'Copy Page Address', click: run('url.copy', ctx) })

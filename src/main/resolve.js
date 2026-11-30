@@ -38,6 +38,7 @@ function suggest(text, win) {
     for (const h of data.history.top(max)) out.push({ type: 'history', title: h.title, url: h.url })
     return out
   }
+  if (q.startsWith('?')) return [{ type: 'ai', title: 'Ask Virk AI: ' + String(text).trim().replace(/^\?\s*/, ''), url: String(text).trim() }]
   if (q.startsWith('>')) {
     const cq = q.slice(1).trim()
     return require('./commands').list().filter((c) => !cq || c.name.toLowerCase().includes(cq) || c.desc.toLowerCase().includes(cq)).slice(0, 40)
@@ -57,7 +58,7 @@ function match(title, url, q) { return (title || '').toLowerCase().includes(q) |
 // Remote search suggestions (OpenSearch JSON).
 async function suggestRemote(text) {
   const s = store.get('search')
-  if (!s.suggest || !s.suggestUrl || !text.trim() || text.startsWith('>')) return []
+  if (!s.suggest || !s.suggestUrl || !text.trim() || /^[>?]/.test(text.trim())) return []
   try {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), 1500)

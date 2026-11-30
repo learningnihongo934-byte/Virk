@@ -25,11 +25,11 @@ const ITEMS = {
   nav: 'back / forward / reload', url: 'address field', tabs: 'tab strip', extensions: 'extension buttons', downloads: 'download progress',
   menu: '⋯ menu', spacer: 'flexible space', newtab: '+ button', title: 'page title', status: 'hovered link', mode: 'vim mode', zoom: 'zoom level',
   shield: 'blocked count', bookmark: 'bookmark star', reader: 'reader button', clock: 'clock', bookmarks: 'bookmarks inline in the bar',
-  home: 'home button', screenshot: 'screenshot button',
+  home: 'home button', screenshot: 'screenshot button', ai: 'AI sidebar button',
 }
 const SECTIONS = [
   ['presets', 'Presets'], ['-'],
-  ['general', 'General'], ['search', 'Search'], ['look', 'Look'], ['newtab', 'New tab & background'], ['pages', 'Pages'], ['privacy', 'Privacy'], ['keys', 'Keyboard'],
+  ['general', 'General'], ['search', 'Search'], ['look', 'Look'], ['newtab', 'New tab & background'], ['ai', 'AI sidebar'], ['pages', 'Pages'], ['privacy', 'Privacy'], ['keys', 'Keyboard'],
   ['-'], ['sites', 'Site rules'], ['requests', 'Request rules'], ['files', 'Interface files'], ['plugins', 'Plugins'], ['extensions', 'Extensions'],
   ['-'], ['engine', 'Engine'], ['data', 'Data & import'], ['config', 'config.js'], ['about', 'About'],
 ]
@@ -116,6 +116,20 @@ function control(path, type, options) {
     return box
   }
   if (type === 'items') return itemsEditor(path, v || [])
+  if (type === 'secret') {
+    const inp = h('input', { type: 'password', value: v || '', placeholder: 'not set', spellcheck: 'false', autocomplete: 'off', onchange: (e) => set(path, e.target.value.trim()) })
+    return [inp, h('button', { class: 'link', onclick: () => { inp.type = inp.type === 'password' ? 'text' : 'password' } }, 'Show')]
+  }
+  if (type === 'aimodel') {
+    const M = [['@cf/google/gemma-4-26b-a4b-it', 'Gemma 4 26B — default, ~3 neurons per answer'], ['@cf/qwen/qwen3.8-27b', 'Qwen 3.8 27B — smarter, ~10× the cost'], ['@cf/mistralai/mistral-small-3.1-24b-instruct', 'Mistral Small 3.1 24B'], ['@cf/qwen/qwen2.5-coder-32b-instruct', 'Qwen2.5 Coder 32B — code'], ['@cf/openai/gpt-oss-20b', 'gpt-oss 20B'], ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'Llama 3.3 70B — big, ~150 answers a day']]
+    const known = M.some(([id]) => id === v)
+    return [h('select', { onchange: (e) => e.target.value !== 'custom' && set(path, e.target.value) }, ...M.map(([id, n]) => h('option', { value: id, selected: id === v }, n)), h('option', { value: 'custom', selected: !known }, 'Other…')),
+      h('input', { type: 'text', value: v, spellcheck: 'false', title: 'Any Workers AI text model id', onchange: (e) => set(path, e.target.value.trim()) })]
+  }
+  if (type === 'localmodel') {
+    const M = [['Llama-3.2-1B-Instruct-q4f16_1-MLC', 'Llama 3.2 1B · ~0.9 GB'], ['Qwen3.5-2B-q4f16_1-MLC', 'Qwen 3.5 2B · ~2.2 GB'], ['Llama-3.2-3B-Instruct-q4f16_1-MLC', 'Llama 3.2 3B · ~2.3 GB (default)'], ['Phi-4-mini-instruct-q4f16_1-MLC', 'Phi-4 mini · ~3.4 GB'], ['Qwen3.5-4B-q4f16_1-MLC', 'Qwen 3.5 4B · ~3.9 GB'], ['Llama-3.1-8B-Instruct-q4f16_1-MLC', 'Llama 3.1 8B · ~5 GB'], ['Qwen3-8B-q4f16_1-MLC', 'Qwen3 8B · ~5.7 GB']]
+    return h('select', { onchange: (e) => set(path, e.target.value) }, ...M.map(([id, n]) => h('option', { value: id, selected: id === v }, n)))
+  }
   if (type === 'background') {
     const nt = val(['newtab']) || {}
     const mode = h('select', { onchange: (e) => set(path, e.target.value) }, ...['none', 'color', 'gradient', 'image'].map((o) => h('option', { selected: o === v }, o)))
@@ -166,6 +180,21 @@ R.general = () => [h('h1', {}, 'General'), schemaSection('General')]
 R.search = () => [h('h1', {}, 'Search'), h('p', { class: 'lead' }, 'Anything you type that isn\'t an address goes to the search engine. Keywords pick a different one.'), schemaSection('Search')]
 R.look = () => [h('h1', {}, 'Look'), h('p', { class: 'lead' }, 'For deeper changes, edit the interface files themselves under ', h('a', { href: '#files' }, 'Interface files'), '.'), schemaSection('Look')]
 R.newtab = () => [h('h1', {}, 'New tab & background'), h('p', { class: 'lead' }, 'Open a new tab (⌘T) to see changes live. The bar\'s own background is under ', h('a', { href: '#look' }, 'Look'), '. For a completely different page, edit newtab.html in ', h('a', { href: '#files' }, 'Interface files'), '.'), schemaSection('New tab')]
+R.ai = () => {
+  const st = h('span', { class: 'muted' })
+  const test = async () => {
+    const a = val(['ai'])
+    st.textContent = 'Checking…'
+    try {
+      const r = await fetch(a.url.replace(/\/+$/, '') + '/ping', { headers: { authorization: 'Bearer ' + a.key } })
+      st.textContent = r.ok ? 'Connected ✓' : r.status === 401 ? 'Key rejected' : 'Error ' + r.status
+    } catch (e) { st.textContent = 'Cannot reach the Worker' }
+  }
+  return [h('h1', {}, 'AI sidebar'),
+    h('p', { class: 'lead' }, 'Open it with the ✦ button, by typing ', h('code', {}, '? question'), ' in the address bar, or from the right-click menu. The cloud model runs on your free Cloudflare Worker (10,000 neurons a day). When that\'s unavailable, a model on this Mac takes over.'),
+    h('div', { class: 'toolbar' }, h('button', { onclick: test }, 'Test cloud connection'), st, h('span', { class: 'grow', style: { flex: 1 } }), h('button', { class: 'danger', onclick: () => confirm('Delete every saved AI chat?') && call('aiHistoryClearAll') }, 'Clear all chats…')),
+    schemaSection('AI')]
+}
 R.presets = async () => {
   const p = await call('presets')
   const swatch = (c) => {

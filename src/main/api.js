@@ -21,6 +21,7 @@ function sender(e) {
   const f = W.fromWebContents(e.sender)
   if (!f) return null
   if (f.chrome) return { ...f, kind: 'chrome' }
+  if (f.ai) return /^virk:\/\/ai\//.test(e.senderFrame && e.senderFrame.url || '') ? { ...f, kind: 'ai' } : null
   const frame = e.senderFrame
   if (frame && frame === e.sender.mainFrame && /^virk:/.test(frame.url)) return { ...f, kind: 'page' }
   return null
@@ -37,6 +38,7 @@ const M = {
   run(s, cmd) { return commands.run(cmd, { win: s.win, tab: s.win.active }) },
   commands() { return commands.list() },
   navigate(s, input, opts = {}) {
+    if (/^\?\s*\S/.test(String(input || ''))) { s.win.setOverlay(false); return require('./ai').ask(s.win, { text: String(input).replace(/^\?\s*/, '') }) }
     const url = resolve.resolve(input)
     if (!url) return
     const w = s.win
@@ -141,6 +143,31 @@ const M = {
     if (what.cache) await ses.clearCache()
   },
   async pickFolder() { const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] },
+  // --- AI sidebar
+  aiState(s) { return { tab: s.win.active ? { id: s.win.active.id, aiKey: s.win.active.aiKey, title: s.win.active.title, url: s.win.active.url, private: s.win.private } : null, ai: store.get('ai'), ui: store.get('ui'), commands: commands.list().map((c) => ({ name: c.name, desc: c.desc, safe: require('./ai').isSafe(c.name) })) } },
+  aiContext(s, opts) { return require('./ai').context(s.win, opts || {}) },
+  aiHistory(s, key) { return require('./ai').historyGet(key) },
+  aiHistorySave(s, key, messages) { require('./ai').historySet(s.win, key, messages) },
+  aiHistoryClearAll() { require('./ai').historyClearAll() },
+  aiRun(s, cmd) { return require('./ai').run(s.win, cmd, false) },
+  aiRunApproved(s, cmd) { return require('./ai').run(s.win, cmd, true) },
+  aiCite(s, kind, ref) { return require('./ai').cite(s.win, kind, ref) },
+  aiClose(s) { require('./ai').setOpen(s.win, false) },
+  aiResize(s, w, h, final) {
+    const a = store.get('ai')
+    if (a.placement === 'floating') { s.win.aiFloat = { ...a.float, ...(s.win.aiFloat || {}), w, h } } else s.win.aiWidth = w
+    s.win.layout()
+    if (final) a.placement === 'floating' ? store.setUser('ai.float', { ...a.float, ...s.win.aiFloat }) : store.setUser('ai.width', Math.round(w))
+  },
+  aiMove(s, dx, dy, final) {
+    const a = store.get('ai')
+    if (a.placement !== 'floating' || !s.win.aiView) return
+    const b = s.win.aiView.getBounds()
+    s.win.aiFloat = { ...a.float, ...(s.win.aiFloat || {}), x: b.x + dx, y: b.y + dy, w: b.width, h: b.height }
+    s.win.layout()
+    if (final) store.setUser('ai.float', s.win.aiFloat)
+  },
+  aiFocusPage(s) { if (s.win.active) s.win.active.wc.focus() },
   // --- presets & backgrounds
   presets() { return require('./presets').list() },
   presetApply(s, kind, id) { return require('./presets').apply(kind, id) },
@@ -222,7 +249,7 @@ const M = {
   restart() { app.relaunch(); app.quit() },
 }
 // methods internal pages may call (the browser UI may call everything)
-const PAGE_OK = new Set(['run', 'commands', 'navigate', 'resolve', 'copy', 'settings', 'settingsSet', 'settingsReset', 'settingsResetAll', 'bookmarks', 'bookmarkAdd', 'bookmarkRemove', 'bookmarkUpdate', 'history', 'historyRemove', 'historyClear', 'topSites', 'downloads', 'downloadOpen', 'downloadReveal', 'downloadCancel', 'downloadPause', 'downloadsClear', 'fileRead', 'fileWrite', 'fileExists', 'fileDelete', 'fileList', 'fileReveal', 'fileOpen', 'bundled', 'eject', 'bundledList', 'plugins', 'pluginToggle', 'pluginsReload', 'pluginNew', 'extensions', 'extensionLoad', 'extensionRemove', 'importSources', 'importRun', 'clearData', 'pickFolder', 'app', 'restart', 'suggest', 'recordKeys', 'presets', 'presetApply', 'presetSave', 'presetRemove', 'pickBackground'])
+const PAGE_OK = new Set(['run', 'commands', 'navigate', 'resolve', 'copy', 'settings', 'settingsSet', 'settingsReset', 'settingsResetAll', 'bookmarks', 'bookmarkAdd', 'bookmarkRemove', 'bookmarkUpdate', 'history', 'historyRemove', 'historyClear', 'topSites', 'downloads', 'downloadOpen', 'downloadReveal', 'downloadCancel', 'downloadPause', 'downloadsClear', 'fileRead', 'fileWrite', 'fileExists', 'fileDelete', 'fileList', 'fileReveal', 'fileOpen', 'bundled', 'eject', 'bundledList', 'plugins', 'pluginToggle', 'pluginsReload', 'pluginNew', 'extensions', 'extensionLoad', 'extensionRemove', 'importSources', 'importRun', 'clearData', 'pickFolder', 'app', 'restart', 'suggest', 'recordKeys', 'presets', 'presetApply', 'presetSave', 'presetRemove', 'pickBackground', 'aiHistoryClearAll'])
 const requireBlocked = (t) => require('./requests').blockedByWc.get(t.wc.id) || 0
 
 function install() {
@@ -230,6 +257,7 @@ function install() {
     const s = sender(e)
     if (!s) throw new Error('Not allowed')
     if (s.kind === 'page' && !PAGE_OK.has(method)) throw new Error('Not allowed from pages: ' + method)
+    if (s.kind === 'ai' && !PAGE_OK.has(method) && !method.startsWith('ai') && method !== 'focusUi') throw new Error('Not allowed from the AI sidebar: ' + method)
     const fn = M[method]
     if (!fn) throw new Error('Unknown method ' + method)
     return fn(s, ...args)
