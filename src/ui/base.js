@@ -116,7 +116,7 @@
     render() {
       const wrap = h('div', { class: 'url' })
       const mode = h('span', { class: 'mode' })
-      const lock = icon('lock', 12); lock.classList.add('lock')
+      const lock = h('button', { class: 'site', title: 'Site settings', onmousedown: (e) => e.stopPropagation(), onclick: () => { const r = lock.getBoundingClientRect(); V.call('siteMenu', r.left, r.bottom + 6) } })
       const input = h('input', { spellcheck: 'false', autocomplete: 'off', placeholder: 'Search or enter address' })
       const shown = h('div', { class: 'shown' })
       const toastEl = h('div', { class: 'toast' })
@@ -266,7 +266,10 @@
         const t = Virk.tab()
         if (!focused) { input.value = tabUrl(); renderShown() }
         const p = splitUrl(tabUrl())
-        lock.style.display = tabUrl() && p.secure && /^https/.test(tabUrl()) ? '' : 'none'
+        const web = /^https?:/.test(tabUrl())
+        lock.style.display = web ? '' : 'none'
+        const sec = /^https:/.test(tabUrl()) ? 'lock' : 'globe'
+        if (lock._ic !== sec) { lock._ic = sec; lock.replaceChildren(icon(sec, 12)); lock.title = sec === 'lock' ? 'Secure — site settings' : 'Not secure — site settings' }
         mode.style.display = state.vim ? '' : 'none'
         mode.textContent = { normal: 'N', insert: 'I', hint: 'F', passthrough: 'P' }[state.mode] || ''
         mode.className = 'mode ' + state.mode
@@ -431,6 +434,8 @@
   Virk.register('menu', { render() { const b = btn('dots', 'Menu'); b.onclick = () => { const r = b.getBoundingClientRect(); V.call('mainMenu', r.left, ui().layout === 'bottom' ? r.top - 4 : r.bottom + 4) }; return b } })
   Virk.register('spacer', { render: () => h('div', { class: 'spacer' }) })
   Virk.register('newtab', { render: () => btn('plus', 'New tab', () => V.run('tab.new')) })
+  Virk.register('home', { render: () => btn(h('span', { html: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.8 7.4 8 3l5.2 4.4V13H9.6V9.8H6.4V13H2.8z"/></svg>', style: { display: 'flex' } }), 'Home', () => V.run('page.home')) })
+  Virk.register('screenshot', { render: () => btn('download', 'Screenshot', () => V.run('page.screenshot')) })
   Virk.register('title', { small: false, render: () => h('div', { class: 'item-text', style: { flex: '1' } }), update(el, { tab }) { el.textContent = tab ? tab.title : '' } })
   Virk.register('status', { small: false, render: () => h('div', { class: 'item-text', style: { flex: '1' } }), update(el, { tab }) { el.textContent = (tab && tab.hoverUrl) || '' } })
   Virk.register('mode', { render: () => h('span', { class: 'pill' }), update(el) { el.style.display = state.vim ? '' : 'none'; el.textContent = state.mode.toUpperCase() } })
@@ -446,6 +451,63 @@
       el.replaceChildren(...bar.map((b) => h('button', { class: 'btn', title: b.url, onclick: (e) => V.call('navigate', b.url, { newTab: e.metaKey }) }, h('span', {}, b.title || b.url))))
     }); return el },
   })
+
+  // ---------- bookmarks bar ----------
+  const FOLDER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.2c0-.6.4-1 1-1h3.2l1.4 1.5H13c.6 0 1 .4 1 1V12c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z"/></svg>'
+  function bmFav(url) {
+    let host = ''
+    try { host = new URL(url).hostname } catch {}
+    const known = state.tabs.find((t) => t.favicon && (() => { try { return new URL(t.url).hostname === host } catch { return false } })())
+    if (known) { const img = h('img', { src: known.favicon }); img.onerror = () => img.replaceWith(icon('globe', 14)); return img }
+    if (!host) return icon('globe', 14)
+    const img = h('img', { src: `https://${host}/favicon.ico` })
+    img.onerror = () => img.replaceWith(icon('globe', 14))
+    return img
+  }
+  async function renderBookmarks() {
+    const el = $('#bookmarks')
+    const on = ui().bookmarksBar !== false
+    body.classList.toggle('show-bm', on)
+    if (!on) { reportViewport(); return }
+    const all = await V.call('bookmarks')
+    const isBar = (f) => /^bookmarks bar$/i.test(f || '') || !f
+    const items = []
+    // sub-folders of the bar first, then other top-level folders behind "Other"
+    const subs = [...new Set(all.map((b) => b.folder || '').filter((f) => /^bookmarks bar\//i.test(f)).map((f) => f.split('/').slice(0, 2).join('/')))]
+    for (const f of subs) {
+      const b = h('button', { class: 'bm folder', title: f.split('/')[1] }, h('span', { html: FOLDER, style: { display: 'flex' } }), h('span', {}, f.split('/')[1]))
+      b.onclick = () => { const r = b.getBoundingClientRect(); V.call('bookmarkMenu', f, r.left, r.bottom + 4) }
+      items.push(b)
+    }
+    for (const bk of all.filter((b) => isBar(b.folder))) {
+      const b = h('button', { class: 'bm', title: (bk.title || '') + '\n' + bk.url }, bmFav(bk.url), h('span', {}, bk.title || bk.url.replace(/^https?:\/\/(www\.)?/, '')))
+      b.addEventListener('click', (e) => V.call('navigate', bk.url, { newTab: e.metaKey, background: e.metaKey && !e.shiftKey }))
+      b.addEventListener('auxclick', (e) => { if (e.button === 1) V.call('navigate', bk.url, { newTab: true, background: true }) })
+      b.addEventListener('contextmenu', (e) => { e.preventDefault(); V.call('bookmarkContext', bk.id) })
+      items.push(b)
+    }
+    const others = [...new Set(all.map((b) => (b.folder || '').split('/')[0]).filter((f) => f && !/^bookmarks bar$/i.test(f)))]
+    if (!items.length) items.push(h('span', { class: 'hint' }, 'Bookmark a page with ⌘D and it shows up here. Drag links here too.'))
+    if (others.length) {
+      const more = h('button', { class: 'bm folder more', title: 'Other bookmarks' }, h('span', { html: FOLDER, style: { display: 'flex' } }), h('span', {}, 'Other'))
+      more.onclick = () => { const r = more.getBoundingClientRect(); V.call('bookmarkMenu', others.length === 1 ? others[0] : '', r.left, r.bottom + 4) }
+      items.push(more)
+    }
+    el.replaceChildren(...items)
+    reportViewport()
+  }
+  {
+    const el = $('#bookmarks')
+    el.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/uri-list')) { e.preventDefault(); el.classList.add('drop') } })
+    el.addEventListener('dragleave', () => el.classList.remove('drop'))
+    el.addEventListener('drop', (e) => {
+      e.preventDefault(); el.classList.remove('drop')
+      const url = (e.dataTransfer.getData('text/uri-list') || '').split('\n')[0].trim()
+      const t = state.tabs.find((x) => x.url === url)
+      if (url) V.call('bookmarkDrop', url, t ? t.title : e.dataTransfer.getData('text/plain'))
+    })
+  }
+  V.on('bookmarks', () => { renderBookmarks(); if ((ui().items || []).includes('bookmarks')) build() })
 
   // ---------- building the bar ----------
   let built = []
@@ -505,6 +567,7 @@
       tab: c.tab, 'tab-active': c.tabActive, accent, popup: c.popup, private: c.private,
       font: u.font, mono: u.monoFont, fs: u.fontSize + 'px', radius: u.radius + 'px', 'bar-h': u.barHeight + 'px', 'side-w': u.sidebarWidth + 'px',
       'tab-max': u.tabMaxWidth + 'px', 'tab-min': u.tabMinWidth + 'px', 'url-w': u.urlWidth + '%',
+      'bar-bg': u.barBackground || null,
     }
     $('#virk-vars').textContent = ':root{' + Object.entries(v).filter(([, x]) => x != null && x !== '' && !/undefined/.test(x)).map(([k, x]) => `--${k}:${x}`).join(';') + `;color-scheme:${Virk.dark ? 'dark' : 'light'}}`
     $('#virk-user-css').textContent = u.css || ''
@@ -675,7 +738,7 @@
   V.on('settings', (p) => {
     Virk.settings = p.settings; Virk.dark = p.dark; Virk.accent = p.accent; Virk.safe = p.safe
     Virk.widgets = p.widgets || Virk.widgets
-    applySettings(); build()
+    applySettings(); build(); renderBookmarks()
     if (p.safe && !Virk._safeShown) { Virk._safeShown = true; toast('Safe mode: your UI files, config.js and plugins are off. Restart to leave.', { error: true }) }
   })
   V.on('state', (s) => {

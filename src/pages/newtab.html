@@ -1,52 +1,115 @@
 <!doctype html>
-<!-- Virk's new tab page. Rewrite it: Settings › Interface files › newtab.html,
-     or put your own newtab.html in ~/.virk/pages/. window.virk.call() works here
-     (e.g. virk.call('topSites', 8), virk.call('bookmarks'), virk.call('navigate', url)). -->
+<!-- Virk's new tab page. Most of it is driven by Settings › New tab (background,
+     clock, greeting, sites...). To rewrite it completely: Settings › Interface files ›
+     newtab.html, or put your own newtab.html in ~/.virk/pages/. window.virk.call()
+     works here (virk.call('topSites', 8), virk.call('bookmarks'), virk.call('navigate', url)). -->
 <html>
 <head>
   <meta charset="utf-8">
   <title>New Tab</title>
   <link rel="stylesheet" href="virk://newtab/pages.css">
   <style>
-    body { min-height: 100vh; display: grid; place-items: center; }
-    main { width: min(640px, 90vw); text-align: center; margin-top: -8vh; }
-    .time { font-size: 64px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; line-height: 1; }
-    .date { color: var(--muted); margin-top: 8px; font-size: 14px; }
-    .sites { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 44px; }
-    .site { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px; border-radius: 10px; color: var(--fg); }
-    .site:hover { background: var(--hover); text-decoration: none; }
-    .site .ic { width: 40px; height: 40px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); display: grid; place-items: center; font-weight: 600; color: var(--muted); }
+    html, body { height: 100%; }
+    body { min-height: 100vh; display: grid; place-items: center; overflow: hidden; }
+    #bg { position: fixed; inset: -40px; z-index: -2; background-position: center; background-repeat: no-repeat; }
+    #dim { position: fixed; inset: 0; z-index: -1; background: #000; opacity: 0; pointer-events: none; }
+    main { width: min(680px, 90vw); text-align: center; margin-top: -8vh; color: var(--nt-fg, var(--fg)); }
+    .time { font-size: 72px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; line-height: 1; }
+    .date { opacity: .7; margin-top: 10px; font-size: 15px; }
+    .greet { margin-top: 14px; font-size: 17px; opacity: .85; }
+    form { margin: 34px auto 0; max-width: 520px; }
+    form input { width: 100%; height: 42px; border-radius: 21px; padding: 0 18px; font-size: 15px; background: var(--panel); border: 1px solid var(--border); }
+    .sites { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 40px; }
+    .site { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px; border-radius: 12px; color: inherit; }
+    .site:hover { background: color-mix(in srgb, currentColor 9%, transparent); text-decoration: none; }
+    .site .ic { width: 42px; height: 42px; border-radius: 11px; background: var(--panel); border: 1px solid var(--border); display: grid; place-items: center; font-weight: 600; color: var(--muted); }
     .site .ic img { width: 20px; height: 20px; }
-    .site span { max-width: 100%; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+    .site span { max-width: 100%; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
+    .light-text { --nt-fg: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+    .dark-text { --nt-fg: #1d1d1f; }
+    .light-text .site .ic { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); color: #fff; }
+    .dark-text .site .ic { background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.08); }
+    .light-text form input { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.25); color: #fff; }
+    .light-text form input::placeholder { color: rgba(255,255,255,.7); }
+    [hidden] { display: none !important; }
   </style>
+  <style id="user-css"></style>
 </head>
 <body>
+  <div id="bg"></div><div id="dim"></div>
   <main>
     <div class="time" id="time"></div>
     <div class="date" id="date"></div>
+    <div class="greet" id="greet"></div>
+    <form id="search"><input id="q" placeholder="Search or enter address" spellcheck="false" autocomplete="off"></form>
     <div class="sites" id="sites"></div>
   </main>
   <script>
+    let nt = {}
     const tick = () => {
       const d = new Date()
-      time.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      time.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: !nt.clock24 })
       date.textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
     }
-    tick(); setInterval(tick, 5000)
-    virk.call('topSites', 8).then((list) => {
+    setInterval(tick, 5000)
+    search.onsubmit = (e) => { e.preventDefault(); if (q.value.trim()) virk.call('navigate', q.value) }
+
+    function lum(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 }
+    function apply() {
+      const b = $bg(), mode = nt.background || 'none'
+      b.style.background = ''
+      if (mode === 'color') b.style.background = nt.color
+      else if (mode === 'gradient') b.style.background = nt.gradient
+      else if (mode === 'image' && nt.image) {
+        const url = /^url\(/.test(nt.image) ? nt.image : `url("${nt.image}")`
+        b.style.backgroundImage = url
+        b.style.backgroundSize = nt.fit === 'tile' ? 'auto' : nt.fit || 'cover'
+        b.style.backgroundRepeat = nt.fit === 'tile' ? 'repeat' : 'no-repeat'
+        b.style.backgroundPosition = 'center'
+      }
+      b.style.filter = nt.blur ? `blur(${nt.blur}px)` : ''
+      document.getElementById('dim').style.opacity = Math.max(0, Math.min(0.8, nt.dim || 0))
+      let tc = nt.textColor || 'auto'
+      if (tc === 'auto') {
+        if (mode === 'image') tc = 'light'
+        else if (mode === 'color') { const l = lum(nt.color); tc = l == null ? 'auto' : l < 0.55 ? 'light' : 'dark' }
+        else if (mode === 'gradient') { const m = (nt.gradient || '').match(/#[0-9a-f]{6}/i); const l = m && lum(m[0]); tc = l == null ? 'auto' : l < 0.55 ? 'light' : 'dark' }
+      }
+      document.body.classList.toggle('light-text', tc === 'light')
+      document.body.classList.toggle('dark-text', tc === 'dark')
+      time.hidden = !nt.showClock; date.hidden = !nt.showDate
+      greet.hidden = !nt.greeting; greet.textContent = nt.greeting || ''
+      search.hidden = !nt.showSearch
+      document.getElementById('user-css').textContent = nt.css || ''
+      tick()
+      loadSites()
+    }
+    const $bg = () => document.getElementById('bg')
+    async function loadSites() {
+      sites.replaceChildren()
+      sites.hidden = !(nt.showTopSites || nt.showBookmarks)
+      let list = []
+      if (nt.showBookmarks) list = (await virk.call('bookmarks')).filter((b) => /^bookmarks bar$/i.test(b.folder || '') || !b.folder)
+      if (nt.showTopSites) list = list.concat(await virk.call('topSites', nt.topSitesCount || 8))
+      const seen = new Set()
       for (const s of list) {
         let host = ''
         try { host = new URL(s.url).hostname.replace(/^www\./, '') } catch { continue }
+        if (seen.has(s.url)) continue
+        seen.add(s.url)
         const a = document.createElement('a')
         a.className = 'site'; a.href = s.url; a.title = s.title || host
         const ic = document.createElement('div'); ic.className = 'ic'; ic.textContent = host[0].toUpperCase()
         const img = new Image(); img.src = 'https://' + host + '/favicon.ico'
         img.onload = () => ic.replaceChildren(img)
-        const label = document.createElement('span'); label.textContent = host
+        const label = document.createElement('span'); label.textContent = nt.showBookmarks && s.title ? s.title : host
         a.append(ic, label)
         sites.append(a)
       }
-    })
+    }
+    async function load() { nt = (await virk.call('settings')).effective.newtab || {}; apply() }
+    virk.on('settings', load)
+    load()
   </script>
 </body>
 </html>

@@ -15,7 +15,11 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const bookmarks = {
   list: null,
   load() { this.list = readJSON('bookmarks.json', []) },
-  save() { writeJSON('bookmarks.json', this.list) },
+  save() {
+    writeJSON('bookmarks.json', this.list)
+    clearTimeout(this.t)
+    this.t = setTimeout(() => require('./windows').broadcast('bookmarks', null), 50)
+  },
   all() { if (!this.list) this.load(); return this.list },
   has(url) { return this.all().some((b) => b.url === url) },
   add(b) { this.all().push({ id: uid(), title: b.title || b.url, url: b.url, folder: b.folder || '', added: b.added || Date.now() }); this.save() },
@@ -24,7 +28,7 @@ const bookmarks = {
   update(id, patch) { const b = this.all().find((x) => x.id === id); if (b) { Object.assign(b, patch); this.save() } },
   toggle(url, title) {
     if (this.has(url)) { this.list = this.all().filter((b) => b.url !== url); this.save(); return false }
-    this.add({ url, title }); return true
+    this.add({ url, title, folder: 'Bookmarks bar' }); return true
   },
 }
 

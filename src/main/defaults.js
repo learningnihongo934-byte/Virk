@@ -43,6 +43,8 @@ const DEFAULTS = {
     theme: 'system', // system | light | dark
     layout: 'top', // top | bottom | left | right | none
     items: ['nav', 'url', 'tabs', 'extensions', 'downloads', 'menu'],
+    bookmarksBar: true,
+    barBackground: '', // any CSS background, e.g. a gradient or url(virk://newtab/bg.jpg)
     autoHide: false,
     barHeight: 38,
     sidebarWidth: 240,
@@ -128,6 +130,10 @@ const DEFAULTS = {
       'Cmd+P': 'page.print',
       'Cmd+S': 'page.save',
       'Cmd+Alt+R': 'config.reload',
+      'Cmd+Shift+B': 'ui.toggleBookmarksBar',
+      'Cmd+Shift+H': 'page.home',
+      'Cmd+O': 'page.openFile',
+      'Cmd+Shift+S': 'page.screenshot',
     },
     vimNormal: {
       j: 'scroll.down', k: 'scroll.up', h: 'scroll.left', l: 'scroll.right',
@@ -147,6 +153,25 @@ const DEFAULTS = {
     vimInsert: {
       Escape: 'mode.normal',
     },
+  },
+  newtab: {
+    background: 'none', // none | color | gradient | image
+    color: '#2c2c2e',
+    gradient: 'linear-gradient(160deg, #e9e4f0 0%, #d3cce3 100%)',
+    image: '', // URL, or a picture you choose in Settings (copied to ~/.virk/pages)
+    fit: 'cover', // cover | contain | tile
+    dim: 0, // 0..0.8 darken over the background
+    blur: 0, // px
+    textColor: 'auto', // auto | light | dark
+    showClock: true,
+    clock24: false,
+    showDate: true,
+    showTopSites: true,
+    showBookmarks: false,
+    topSitesCount: 8,
+    showSearch: false,
+    greeting: '',
+    css: '',
   },
   pages: {
     forceDark: 'always', // always | withSystem | off
@@ -225,6 +250,8 @@ const SCHEMA = [
     ['ui.theme', 'select', 'Theme', '', ['system', 'light', 'dark']],
     ['ui.layout', 'select', 'Bar position', 'none = no bar at all, use Cmd+K.', ['top', 'bottom', 'left', 'right', 'none']],
     ['ui.items', 'items', 'Bar items', 'Drag to reorder. Plugins and custom.js can add more.'],
+    ['ui.bookmarksBar', 'bool', 'Bookmarks bar', 'Shows bookmarks in the "Bookmarks bar" folder. ⌘⇧B toggles.'],
+    ['ui.barBackground', 'text', 'Bar background', 'Any CSS background: a colour, a gradient, or url(...). Empty = theme colour.'],
     ['ui.autoHide', 'bool', 'Auto-hide the bar', 'Shows when the pointer touches the edge.'],
     ['ui.barHeight', 'number', 'Bar height (px)'],
     ['ui.sidebarWidth', 'number', 'Sidebar width (px)'],
@@ -244,6 +271,22 @@ const SCHEMA = [
     ['ui.colors.light', 'colors', 'Light colours'],
     ['ui.colors.dark', 'colors', 'Dark colours'],
     ['ui.css', 'code:css', 'Extra interface CSS'],
+  ]],
+  ['New tab', [
+    ['newtab.background', 'background', 'Background', 'A colour, a gradient, or a picture.'],
+    ['newtab.fit', 'select', 'Picture fit', '', ['cover', 'contain', 'tile']],
+    ['newtab.dim', 'number', 'Darken (0 – 0.8)'],
+    ['newtab.blur', 'number', 'Blur (px)'],
+    ['newtab.textColor', 'select', 'Text colour', '', ['auto', 'light', 'dark']],
+    ['newtab.greeting', 'text', 'Greeting', 'Shown under the clock.'],
+    ['newtab.showClock', 'bool', 'Clock'],
+    ['newtab.clock24', 'bool', '24-hour clock'],
+    ['newtab.showDate', 'bool', 'Date'],
+    ['newtab.showSearch', 'bool', 'Search box'],
+    ['newtab.showTopSites', 'bool', 'Most visited sites'],
+    ['newtab.topSitesCount', 'number', 'How many sites'],
+    ['newtab.showBookmarks', 'bool', 'Bookmarks bar folder'],
+    ['newtab.css', 'code:css', 'New tab CSS'],
   ]],
   ['Pages', [
     ['pages.forceDark', 'select', 'Force dark pages', 'Light pages are inverted. Per-site override in Sites.', ['always', 'withSystem', 'off']],

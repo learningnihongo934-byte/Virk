@@ -141,6 +141,80 @@ const M = {
     if (what.cache) await ses.clearCache()
   },
   async pickFolder() { const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] },
+  // --- presets & backgrounds
+  presets() { return require('./presets').list() },
+  presetApply(s, kind, id) { return require('./presets').apply(kind, id) },
+  presetSave(s, kind, name) { return require('./presets').save(kind, name) },
+  presetRemove(s, id) { return require('./presets').remove(id) },
+  async pickBackground(s, target = 'newtab') {
+    const r = await dialog.showOpenDialog({ title: 'Choose a background picture', properties: ['openFile'], filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic'] }] })
+    if (r.canceled || !r.filePaths[0]) return null
+    const ext = path.extname(r.filePaths[0]).toLowerCase() || '.jpg'
+    const name = `bg-${Date.now().toString(36)}${ext}`
+    fs.copyFileSync(r.filePaths[0], path.join(P.pages, name))
+    const url = `virk://newtab/${name}`
+    if (target === 'bar') store.setUser('ui.barBackground', `center / cover url(${url})`)
+    else { store.setUser('newtab.image', url); store.setUser('newtab.background', 'image') }
+    return url
+  },
+  // --- native menus for the UI
+  bookmarkMenu(s, folder, x, y) {
+    const { Menu } = require('electron')
+    const all = data.bookmarks.all()
+    const build = (f) => {
+      const subs = f === ''
+        ? [...new Set(all.map((b) => (b.folder || '').split('/')[0]).filter((x) => x && !/^bookmarks bar$/i.test(x)))]
+        : [...new Set(all.map((b) => b.folder || '').filter((x) => x.startsWith(f + '/')).map((x) => f + '/' + x.slice(f.length + 1).split('/')[0]))]
+      const items = subs.map((sf) => ({ label: sf.split('/').pop(), submenu: build(sf) }))
+      for (const b of f === '' ? [] : all.filter((b) => (b.folder || '') === f)) items.push({ label: (b.title || b.url).slice(0, 60), click: () => s.win.active ? s.win.active.navigate(b.url) : s.win.addTab(b.url) })
+      if (items.length) items.push({ type: 'separator' }, { label: 'Open all in tabs', click: () => commands.run('bookmark.openFolder ' + f, { win: s.win }) })
+      return items.length ? items : [{ label: '(empty)', enabled: false }]
+    }
+    Menu.buildFromTemplate(build(folder)).popup({ window: s.win.win, x: Math.round(x), y: Math.round(y) })
+  },
+  bookmarkContext(s, id) {
+    const { Menu } = require('electron')
+    const b = data.bookmarks.all().find((x) => x.id === id)
+    if (!b) return
+    Menu.buildFromTemplate([
+      { label: 'Open in New Tab', click: () => s.win.addTab(b.url, { background: true }) },
+      { label: 'Open in New Window', click: () => W.create({ urls: [b.url] }) },
+      { label: 'Open in Private Window', click: () => W.create({ urls: [b.url], private: true }) },
+      { type: 'separator' },
+      { label: 'Copy Address', click: () => clipboard.writeText(b.url) },
+      { label: 'Edit…', click: () => s.win.openInternal('bookmarks') },
+      { label: 'Delete', click: () => { data.bookmarks.remove(id); W.broadcast('bookmarks', null) } },
+      { type: 'separator' },
+      { label: 'Hide Bookmarks Bar', click: () => store.setUser('ui.bookmarksBar', false) },
+    ]).popup({ window: s.win.win })
+  },
+  bookmarkDrop(s, url, title) { if (/^(https?|file):/.test(url) && !data.bookmarks.has(url)) { data.bookmarks.add({ url, title: title || url, folder: 'Bookmarks bar' }); W.broadcast('bookmarks', null); s.win.pushState() } },
+  siteMenu(s, x, y) {
+    const { Menu } = require('electron')
+    const t = s.win.active
+    if (!t) return
+    let host = ''
+    try { host = new URL(t.url).hostname } catch {}
+    if (!host) return
+    const site = t.siteRules()
+    const perm = (name, label) => ({ label, submenu: ['ask', 'allow', 'deny'].map((v) => ({ label: v[0].toUpperCase() + v.slice(1), type: 'radio', checked: ((site.permissions || {})[name] || 'ask') === v, click: () => store.setUser(['sites', host, 'permissions', name], v) })) })
+    const secure = /^https:/.test(t.url)
+    Menu.buildFromTemplate([
+      { label: host, enabled: false },
+      { label: secure ? 'Connection is secure (HTTPS)' : 'Connection is not secure', enabled: false },
+      { type: 'separator' },
+      perm('media', 'Camera & Microphone'), perm('geolocation', 'Location'), perm('notifications', 'Notifications'), perm('clipboard-read', 'Clipboard'),
+      { type: 'separator' },
+      { label: 'Dark Mode', type: 'checkbox', checked: !!t.dark, click: () => commands.run('dark.toggleSite', { win: s.win, tab: t }) },
+      { label: 'Ad Blocking', type: 'checkbox', checked: site.adblock !== false, click: () => commands.run('adblock.toggleSite', { win: s.win, tab: t }) },
+      { label: 'JavaScript', type: 'checkbox', checked: site.javascript !== false, click: () => commands.run('js.toggleSite', { win: s.win, tab: t }) },
+      { label: `${requireBlocked(t)} blocked on this page`, enabled: false },
+      { type: 'separator' },
+      { label: 'Clear Cookies & Site Data', click: async () => { await t.wc.session.clearStorageData({ origin: new URL(t.url).origin }); s.win.send('toast', { text: `Cleared data for ${host}` }); t.wc.reload() } },
+      { label: 'Site Rules…', click: () => s.win.openInternal('settings', '#sites') },
+    ]).popup({ window: s.win.win, x: Math.round(x), y: Math.round(y) })
+  },
+  closedTabs(s) { return s.win.closed.slice().reverse().map((c) => ({ url: c.url })) },
   // --- app
   app() {
     return { version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, home: P.home, isDefault: app.isDefaultProtocolClient('https'), ua: sessions.chromeUA() }
@@ -148,7 +222,8 @@ const M = {
   restart() { app.relaunch(); app.quit() },
 }
 // methods internal pages may call (the browser UI may call everything)
-const PAGE_OK = new Set(['run', 'commands', 'navigate', 'resolve', 'copy', 'settings', 'settingsSet', 'settingsReset', 'settingsResetAll', 'bookmarks', 'bookmarkAdd', 'bookmarkRemove', 'bookmarkUpdate', 'history', 'historyRemove', 'historyClear', 'topSites', 'downloads', 'downloadOpen', 'downloadReveal', 'downloadCancel', 'downloadPause', 'downloadsClear', 'fileRead', 'fileWrite', 'fileExists', 'fileDelete', 'fileList', 'fileReveal', 'fileOpen', 'bundled', 'eject', 'bundledList', 'plugins', 'pluginToggle', 'pluginsReload', 'pluginNew', 'extensions', 'extensionLoad', 'extensionRemove', 'importSources', 'importRun', 'clearData', 'pickFolder', 'app', 'restart', 'suggest', 'recordKeys'])
+const PAGE_OK = new Set(['run', 'commands', 'navigate', 'resolve', 'copy', 'settings', 'settingsSet', 'settingsReset', 'settingsResetAll', 'bookmarks', 'bookmarkAdd', 'bookmarkRemove', 'bookmarkUpdate', 'history', 'historyRemove', 'historyClear', 'topSites', 'downloads', 'downloadOpen', 'downloadReveal', 'downloadCancel', 'downloadPause', 'downloadsClear', 'fileRead', 'fileWrite', 'fileExists', 'fileDelete', 'fileList', 'fileReveal', 'fileOpen', 'bundled', 'eject', 'bundledList', 'plugins', 'pluginToggle', 'pluginsReload', 'pluginNew', 'extensions', 'extensionLoad', 'extensionRemove', 'importSources', 'importRun', 'clearData', 'pickFolder', 'app', 'restart', 'suggest', 'recordKeys', 'presets', 'presetApply', 'presetSave', 'presetRemove', 'pickBackground'])
+const requireBlocked = (t) => require('./requests').blockedByWc.get(t.wc.id) || 0
 
 function install() {
   ipcMain.handle('virk:call', async (e, method, ...args) => {

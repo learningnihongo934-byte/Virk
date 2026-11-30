@@ -76,6 +76,13 @@ class Store extends EventEmitter {
     this.recompute()
   }
   resetUser(p) { this.setUser(p, undefined) }
+  // apply many changes with one write (used by presets)
+  applyUser(resets = [], sets = []) {
+    for (const p of resets) delPath(this.user, toPath(p))
+    for (const [p, v] of sets) setPath(this.user, toPath(p), clone(v))
+    this.writeUser()
+    this.recompute()
+  }
   // code layer: rebuilt from scratch every time config.js/plugins reload
   beginCode() { this.code = {}; this.pinned = new Set() }
   setCode(p, v) {

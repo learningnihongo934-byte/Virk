@@ -19,6 +19,22 @@ Out of the box it's one thin grey bar and the page. Nothing else.
 | **Engine** | Chromium switches and features. |
 | **Extensions** | Chrome extensions are supported on a best-effort basis: install from the Chrome Web Store or load unpacked. |
 
+### Presets
+
+**10 looks:** Native, Graphite, Paper, Nord, Solarized, Sidebar, Zen, Terminal, Sakura and Walnut. They change colours, fonts, layout and the new tab background.
+
+**10 settings presets:** Balanced, Private, Vim, Keyboard only, Focus, Classic, Developer, Reader, Lite and Watch. They change behaviour.
+
+Apply them from Settings › Presets or the Presets menu. **Save current look/settings as preset** writes your own preset to `~/.virk/presets/*.json`. From code: `virk.run('preset.look nord')`.
+
+### Backgrounds
+
+The new tab page can use a colour, one of the gradients, or your own picture (with dim, blur and fit). You can also choose the clock (12 or 24 hour), date, greeting, search box, most-visited sites and bookmarks, plus your own CSS. The bar takes any CSS background, including a picture.
+
+### Everyday browser features
+
+Bookmarks bar with folders (`⌘D`, `⌘⇧B`, drag links or tabs onto it), bookmark manager, history, downloads (pause and resume), find, zoom, print, save page, screenshot (`⌘⇧S`), open file (`⌘O`), home (`⌘⇧H`), recently closed tabs, private windows, pinned and muted tabs, session restore, a site-info menu on the address bar lock (permissions, clear site data), spell check, the built-in PDF viewer, and setting Virk as the default browser.
+
 Built in, and all toggleable: ad and tracker blocking (Ghostery engine, EasyList and EasyPrivacy), forced dark mode, reader view, picture-in-picture (with optional auto-PiP when you switch tabs), a command bar (`⌘K`), and import of bookmarks and history from Chrome, Brave, Arc, Edge and other Chromium browsers.
 
 If a customisation breaks the UI, **View › Safe Mode** (or launching with `--safe`) loads the stock UI without config.js or plugins.

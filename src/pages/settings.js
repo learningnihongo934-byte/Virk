@@ -24,10 +24,12 @@ const ENGINES = { Google: 'https://www.google.com/search?q=%s', DuckDuckGo: 'htt
 const ITEMS = {
   nav: 'back / forward / reload', url: 'address field', tabs: 'tab strip', extensions: 'extension buttons', downloads: 'download progress',
   menu: '⋯ menu', spacer: 'flexible space', newtab: '+ button', title: 'page title', status: 'hovered link', mode: 'vim mode', zoom: 'zoom level',
-  shield: 'blocked count', bookmark: 'bookmark star', reader: 'reader button', clock: 'clock', bookmarks: 'bookmarks bar',
+  shield: 'blocked count', bookmark: 'bookmark star', reader: 'reader button', clock: 'clock', bookmarks: 'bookmarks inline in the bar',
+  home: 'home button', screenshot: 'screenshot button',
 }
 const SECTIONS = [
-  ['general', 'General'], ['search', 'Search'], ['look', 'Look'], ['pages', 'Pages'], ['privacy', 'Privacy'], ['keys', 'Keyboard'],
+  ['presets', 'Presets'], ['-'],
+  ['general', 'General'], ['search', 'Search'], ['look', 'Look'], ['newtab', 'New tab & background'], ['pages', 'Pages'], ['privacy', 'Privacy'], ['keys', 'Keyboard'],
   ['-'], ['sites', 'Site rules'], ['requests', 'Request rules'], ['files', 'Interface files'], ['plugins', 'Plugins'], ['extensions', 'Extensions'],
   ['-'], ['engine', 'Engine'], ['data', 'Data & import'], ['config', 'config.js'], ['about', 'About'],
 ]
@@ -55,7 +57,7 @@ $('#search').addEventListener('input', () => render())
 function settingRow([key, type, label, desc, options]) {
   const path = P(key)
   const isPinned = pinned(path)
-  const wide = /^(code|map|items|colors|list|perms)/.test(type)
+  const wide = /^(code|map|items|colors|list|perms|background)/.test(type)
   const row = h('div', { class: 'set' + (wide ? ' wide' : '') + (isPinned ? ' pinned' : ''), 'data-search': (key + ' ' + label + ' ' + (desc || '')).toLowerCase() })
   const side = h('div', { class: 'side' })
   if (isPinned) side.append(h('span', { class: 'pin', title: 'config.js sets this. Change it there.' }, 'set in config.js'))
@@ -114,6 +116,25 @@ function control(path, type, options) {
     return box
   }
   if (type === 'items') return itemsEditor(path, v || [])
+  if (type === 'background') {
+    const nt = val(['newtab']) || {}
+    const mode = h('select', { onchange: (e) => set(path, e.target.value) }, ...['none', 'color', 'gradient', 'image'].map((o) => h('option', { selected: o === v }, o)))
+    const out = [mode]
+    if (v === 'color') {
+      out.push(h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(nt.color) ? nt.color : '#2c2c2e', onchange: (e) => set(['newtab', 'color'], e.target.value) }),
+        h('input', { type: 'text', value: nt.color, spellcheck: 'false', onchange: (e) => set(['newtab', 'color'], e.target.value) }))
+    } else if (v === 'gradient') {
+      const GR = { Dawn: 'linear-gradient(160deg, #fbe3d6 0%, #f3c6c6 50%, #d9c5e8 100%)', Sea: 'linear-gradient(170deg, #cfe7ee 0%, #9cc6d6 100%)', Sage: 'linear-gradient(180deg, #dfe6da 0%, #c4cfbd 100%)', Dusk: 'linear-gradient(165deg, #3a3550 0%, #1f1d2b 100%)', Slate: 'linear-gradient(170deg, #3b4252 0%, #2e3440 100%)', Sand: 'linear-gradient(160deg, #f1e7d4 0%, #e0cfb1 100%)', Ember: 'linear-gradient(160deg, #3b2c22 0%, #6a3a24 100%)', Mist: 'linear-gradient(160deg, #f1f1f4 0%, #dcdce3 100%)' }
+      out.push(h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', width: '100%' } }, ...Object.entries(GR).map(([n, g]) => h('button', { title: n, style: { width: '46px', height: '30px', background: g, border: nt.gradient === g ? '2px solid var(--accent)' : '1px solid var(--border)' }, onclick: () => set(['newtab', 'gradient'], g) }))),
+        h('input', { type: 'text', value: nt.gradient, spellcheck: 'false', style: { width: '100%' }, onchange: (e) => set(['newtab', 'gradient'], e.target.value) }))
+    } else if (v === 'image') {
+      out.push(h('button', { class: 'primary', onclick: () => call('pickBackground', 'newtab') }, 'Choose picture…'),
+        h('input', { type: 'text', value: nt.image, placeholder: 'or paste an image URL', spellcheck: 'false', onchange: (e) => set(['newtab', 'image'], e.target.value) }))
+      if (nt.image) out.push(h('div', { style: { width: '100%', height: '90px', borderRadius: '8px', border: '1px solid var(--border)', background: `center / cover url("${nt.image}")` } }))
+    }
+    out.push(h('button', { class: 'link', onclick: () => call('pickBackground', 'bar') }, 'Use a picture for the bar too…'))
+    return out
+  }
   return h('span', { class: 'muted' }, JSON.stringify(v))
 }
 
@@ -144,6 +165,32 @@ const R = {}
 R.general = () => [h('h1', {}, 'General'), schemaSection('General')]
 R.search = () => [h('h1', {}, 'Search'), h('p', { class: 'lead' }, 'Anything you type that isn\'t an address goes to the search engine. Keywords pick a different one.'), schemaSection('Search')]
 R.look = () => [h('h1', {}, 'Look'), h('p', { class: 'lead' }, 'For deeper changes, edit the interface files themselves under ', h('a', { href: '#files' }, 'Interface files'), '.'), schemaSection('Look')]
+R.newtab = () => [h('h1', {}, 'New tab & background'), h('p', { class: 'lead' }, 'Open a new tab (⌘T) to see changes live. The bar\'s own background is under ', h('a', { href: '#look' }, 'Look'), '. For a completely different page, edit newtab.html in ', h('a', { href: '#files' }, 'Interface files'), '.'), schemaSection('New tab')]
+R.presets = async () => {
+  const p = await call('presets')
+  const swatch = (c) => {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches
+    const pal = { ...(dark ? snap.defaults.ui.colors.dark : snap.defaults.ui.colors.light), ...((dark ? c.dark : c.light) || {}) }
+    const nt = c.newtab || {}
+    const page = nt.background === 'gradient' ? nt.gradient : nt.background === 'color' ? nt.color : dark ? '#1c1c1e' : '#fff'
+    return h('div', { style: { height: '64px', borderRadius: '7px', overflow: 'hidden', border: '1px solid var(--border)', display: 'grid', gridTemplateRows: '16px 1fr' } },
+      h('div', { style: { background: pal.bar, display: 'flex', alignItems: 'center', gap: '4px', padding: '0 6px' } },
+        h('i', { style: { width: '26px', height: '7px', borderRadius: '4px', background: pal.tabActive } }), h('i', { style: { width: '40px', height: '7px', borderRadius: '4px', background: pal.field } }), h('i', { style: { width: '7px', height: '7px', borderRadius: '50%', background: pal.accent === 'system' ? '#0a84ff' : pal.accent, marginLeft: 'auto' } })),
+      h('div', { style: { background: page } }))
+  }
+  const card = (kind, x) => h('div', { class: 'panel', style: { padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' } },
+    kind === 'look' ? swatch(x.colors) : null,
+    h('div', {}, h('b', {}, x.name), x.user ? h('span', { class: 'tag', style: { marginLeft: '6px' } }, 'yours') : null),
+    h('div', { class: 'muted', style: { flex: '1', fontSize: '12px' } }, x.desc),
+    h('div', { style: { display: 'flex', gap: '6px' } }, h('button', { class: 'primary', onclick: () => call('presetApply', kind, x.id) }, 'Apply'),
+      x.user ? h('button', { class: 'link', style: { color: 'var(--danger)' }, onclick: () => confirm(`Delete preset “${x.name}”?`) && call('presetRemove', x.id).then(render) }, 'Delete') : null))
+  const grid = (kind, list) => h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '10px' } }, ...list.map((x) => card(kind, x)))
+  const saveBtn = (kind) => h('button', { onclick: async () => { const n = prompt(kind === 'look' ? 'Name this look' : 'Name these settings'); if (n) { await call('presetSave', kind, n); render() } } }, kind === 'look' ? 'Save current look as preset…' : 'Save current settings as preset…')
+  return [h('h1', {}, 'Presets'),
+    h('p', { class: 'lead' }, 'One click sets many things at once. Looks change colours, fonts, layout and the new tab background; settings presets change behaviour. Apply one, then tweak anything. Your own presets are JSON files in ~/.virk/presets.'),
+    h('div', { class: 'toolbar' }, h('h2', { style: { margin: 0, flex: 1 } }, 'Looks'), saveBtn('look')), grid('look', p.look),
+    h('div', { class: 'toolbar', style: { marginTop: '28px' } }, h('h2', { style: { margin: 0, flex: 1 } }, 'Settings'), saveBtn('settings')), grid('settings', p.settings)]
+}
 R.pages = () => [h('h1', {}, 'Pages'), h('p', { class: 'lead' }, 'Applies to every website. Per-site versions live in ', h('a', { href: '#sites' }, 'Site rules'), '.'), schemaSection('Pages')]
 R.privacy = () => [h('h1', {}, 'Privacy'), schemaSection('Privacy')]
 R.engine = () => [h('h1', {}, 'Engine'), h('p', { class: 'lead' }, 'Chromium-level switches. Most need a restart. ', h('button', { onclick: () => call('restart') }, 'Restart Virk')), schemaSection('Engine')]

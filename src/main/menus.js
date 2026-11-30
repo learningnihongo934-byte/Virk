@@ -40,6 +40,7 @@ function buildAppMenu() {
         item('New Window', 'window.new'),
         item('New Private Window', 'window.private'),
         item('Open Location…', 'url.focus'),
+        item('Open File…', 'page.openFile'),
         item('Command Bar…', 'palette.open'),
         { type: 'separator' },
         item('Close Tab', 'tab.close'),
@@ -47,6 +48,7 @@ function buildAppMenu() {
         item('Close Window', 'window.close', { accelerator: 'Cmd+Shift+W', registerAccelerator: true }),
         { type: 'separator' },
         item('Save Page As…', 'page.save'),
+        item('Take Screenshot', 'page.screenshot'),
         item('Print…', 'page.print'),
       ],
     },
@@ -83,11 +85,23 @@ function buildAppMenu() {
     },
     {
       label: 'History',
-      submenu: [item('Back', 'page.back'), item('Forward', 'page.forward'), { type: 'separator' }, item('Show All History', 'open.history'), item('Clear History', 'history.clear')],
+      submenu: [item('Back', 'page.back'), item('Forward', 'page.forward'), item('Home', 'page.home'), { type: 'separator' },
+        { label: 'Recently Closed', submenu: recentlyClosed() }, item('Reopen Closed Tab', 'tab.reopen'), { type: 'separator' },
+        item('Show All History', 'open.history'), item('Clear History', 'history.clear')],
     },
     {
       label: 'Bookmarks',
-      submenu: [item('Bookmark This Page', 'bookmark.toggle'), item('Show Bookmarks', 'open.bookmarks')],
+      submenu: [item('Bookmark This Page', 'bookmark.toggle'), item('Bookmark All Tabs…', 'bookmark.allTabs'), item('Show/Hide Bookmarks Bar', 'ui.toggleBookmarksBar'), item('Show All Bookmarks', 'open.bookmarks'),
+        { type: 'separator' }, ...bookmarkItems()],
+    },
+    {
+      label: 'Presets',
+      submenu: [
+        { label: 'Looks', submenu: require('./presets').list().look.map((p) => ({ label: p.name, click: run('preset.look ' + p.id) })) },
+        { label: 'Settings', submenu: require('./presets').list().settings.map((p) => ({ label: p.name, click: run('preset.settings ' + p.id) })) },
+        { type: 'separator' },
+        { label: 'Browse Presets…', click: () => { const w = W().focused(); if (w) w.openInternal('settings', '#presets') } },
+      ],
     },
     {
       label: 'Tools',
@@ -105,6 +119,17 @@ function buildAppMenu() {
     { role: 'windowMenu' },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+function recentlyClosed() {
+  const w = W().focused()
+  const list = w ? w.closed.slice(-12).reverse() : []
+  if (!list.length) return [{ label: 'Nothing yet', enabled: false }]
+  return list.map((c) => ({ label: c.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70), click: () => { const ww = W().focused(); if (ww) ww.addTab(c.url) } }))
+}
+function bookmarkItems() {
+  const list = require('./data').bookmarks.all().filter((b) => /^bookmarks bar$/i.test(b.folder || '') || !b.folder).slice(0, 30)
+  return list.map((b) => ({ label: (b.title || b.url).slice(0, 60), click: () => { const w = W().focused(); if (w && w.active) w.active.navigate(b.url) } }))
 }
 
 function pageMenu(win, tab, p) {
@@ -233,5 +258,8 @@ function mainMenu(win, x, y) {
 }
 
 store.on('change', () => { clearTimeout(buildAppMenu.t); buildAppMenu.t = setTimeout(buildAppMenu, 50) })
+// keep Recently Closed / Bookmarks menus fresh
+require('./bus').on('tab:close', () => { clearTimeout(buildAppMenu.t); buildAppMenu.t = setTimeout(buildAppMenu, 300) })
+setInterval(() => { try { buildAppMenu() } catch {} }, 60000)
 
 module.exports = { buildAppMenu, pageMenu, tabMenu, mainMenu }

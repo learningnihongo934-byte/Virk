@@ -80,6 +80,32 @@ c('page.save', 'Save page as…', T(async (t, ctx) => {
 c('page.viewSource', 'View source', T((t, ctx) => /^https?:/.test(t.url) && ctx.win.newTab('view-source:' + t.url)))
 c('open', 'Open a URL or search in this tab', (ctx, arg) => ctx.tab ? ctx.tab.navigate(require('./resolve').resolve(arg)) : ctx.win.newTab(require('./resolve').resolve(arg)))
 
+c('page.home', 'Go to the homepage', T((t) => t.navigate(require('./resolve').resolve(store.get('general.homepage') || 'virk://newtab'))))
+c('page.openFile', 'Open a file…', async (ctx) => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'Web pages, PDFs, images', extensions: ['html', 'htm', 'pdf', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt', 'json', 'xml', 'mp4', 'webm', 'mp3'] }, { name: 'All files', extensions: ['*'] }] })
+  if (!r.canceled && r.filePaths[0]) ctx.win.newTab('file://' + r.filePaths[0])
+})
+c('page.screenshot', 'Screenshot the visible page to Downloads', T(async (t, ctx) => {
+  const img = await t.wc.capturePage()
+  const host = require('./sites').hostOf(t.url) || 'page'
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+  const file = path.join(app.getPath('downloads'), `Virk ${host} ${stamp}.png`)
+  require('fs').writeFileSync(file, img.toPNG())
+  clipboard.writeImage(img)
+  toast(ctx, 'Screenshot saved to Downloads and copied')
+}))
+c('bookmark.allTabs', 'Bookmark all tabs into a folder', (ctx) => {
+  const folder = 'Tabs ' + new Date().toLocaleString()
+  require('./data').bookmarks.addMany(ctx.win.tabs.filter((t) => /^https?:/.test(t.url)).map((t) => ({ url: t.url, title: t.title, folder })))
+  toast(ctx, `Saved ${ctx.win.tabs.length} tabs to “${folder}”`)
+})
+c('bookmark.openFolder', 'Open every bookmark in a folder', (ctx, arg) => {
+  for (const b of require('./data').bookmarks.all().filter((b) => b.folder === arg)) ctx.win.addTab(b.url, { background: true })
+})
+c('ui.toggleBookmarksBar', 'Show / hide the bookmarks bar', () => store.setUser('ui.bookmarksBar', !store.get('ui.bookmarksBar')))
+c('preset.look', 'Apply a look preset (by name)', (ctx, arg) => require('./presets').apply('look', arg))
+c('preset.settings', 'Apply a settings preset (by name)', (ctx, arg) => require('./presets').apply('settings', arg))
+
 // address bar
 c('url.focus', 'Focus the address bar', (ctx) => ctx.win.focusUrl(false))
 c('url.edit', 'Edit the current address', (ctx) => ctx.win.focusUrl(true))
