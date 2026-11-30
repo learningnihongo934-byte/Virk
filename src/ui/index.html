@@ -1,0 +1,30 @@
+<!doctype html>
+<!--
+  Virk's browser UI. Every file here can be replaced:
+    ~/.virk/ui/custom.css   added after base.css   (easiest: restyle anything)
+    ~/.virk/ui/custom.js    runs after base.js     (add or change bar items)
+    ~/.virk/ui/index.html | base.css | base.js     replace the whole UI
+  Settings › Interface files can copy these defaults into ~/.virk/ui for you.
+  The one rule: put an element with id="viewport" where web pages should go.
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Virk</title>
+  <link rel="stylesheet" href="base.css">
+  <style id="virk-vars"></style>
+  <style id="virk-user-css"></style>
+  <style id="virk-plugin-css"></style>
+  <link rel="stylesheet" href="custom.css">
+</head>
+<body>
+  <div id="frame">
+    <div id="bar"></div>
+    <div id="infobars"></div>
+    <div id="viewport"></div>
+  </div>
+  <div id="overlay"></div>
+  <script src="base.js"></script>
+  <script src="custom.js"></script>
+</body>
+</html>

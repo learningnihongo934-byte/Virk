@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Downloads</title>
+  <link rel="stylesheet" href="virk://downloads/pages.css">
+  <style>.bar { height: 4px; background: var(--hover); border-radius: 2px; overflow: hidden; margin-top: 5px; } .bar i { display: block; height: 100%; background: var(--accent); } .sub { font-size: 12px; }</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Downloads</h1>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search downloads"><button id="clear">Clear list</button></div>
+    <div id="list" class="panel rows"></div>
+  </div>
+  <script>
+    const size = (n) => !n ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB'
+    async function load() {
+      const items = (await virk.call('downloads')).filter((d) => !q.value || d.name.toLowerCase().includes(q.value.toLowerCase()))
+      list.replaceChildren()
+      for (const d of items) {
+        const r = document.createElement('div'); r.className = 'row'
+        const main = document.createElement('div'); main.className = 'grow'
+        const name = document.createElement(d.state === 'completed' ? 'a' : 'div'); name.className = 'ellip'; name.textContent = d.name
+        if (d.state === 'completed') { name.href = '#'; name.onclick = (e) => { e.preventDefault(); virk.call('downloadOpen', d.id) } }
+        const sub = document.createElement('div'); sub.className = 'sub muted ellip'
+        const host = (() => { try { return new URL(d.url).hostname } catch { return '' } })()
+        sub.textContent = d.state === 'progressing' || d.state === 'paused'
+          ? `${size(d.received)} of ${size(d.total) || '?'}${d.state === 'paused' ? ' — paused' : ''}`
+          : `${d.state === 'completed' ? size(d.total || d.received) : d.state} — ${host} — ${new Date(d.started).toLocaleString()}`
+        main.append(name, sub)
+        if (d.state === 'progressing' || d.state === 'paused') { const b = document.createElement('div'); b.className = 'bar'; b.innerHTML = `<i style="width:${d.total ? (d.received / d.total) * 100 : 30}%"></i>`; main.append(b) }
+        const acts = document.createElement('div')
+        const mk = (t, fn) => { const b = document.createElement('button'); b.className = 'link'; b.textContent = t; b.onclick = fn; acts.append(b) }
+        if (d.state === 'completed') mk('Show in Finder', () => virk.call('downloadReveal', d.id))
+        if (d.state === 'progressing' || d.state === 'paused') { mk(d.state === 'paused' ? 'Resume' : 'Pause', () => virk.call('downloadPause', d.id)); mk('Cancel', () => virk.call('downloadCancel', d.id)) }
+        if (d.state !== 'completed' && d.state !== 'progressing' && d.state !== 'paused') mk('Retry', () => virk.call('navigate', d.url, { newTab: true }))
+        r.append(main, acts); list.append(r)
+      }
+      if (!items.length) list.innerHTML = '<div class="empty">No downloads.</div>'
+    }
+    q.oninput = load
+    clear.onclick = async () => { await virk.call('downloadsClear'); load() }
+    virk.on('downloads', () => { clearTimeout(load.t); load.t = setTimeout(load, 200) })
+    load()
+  </script>
+</body>
+</html>

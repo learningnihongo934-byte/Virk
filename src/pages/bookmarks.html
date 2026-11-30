@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Bookmarks</title>
+  <link rel="stylesheet" href="virk://bookmarks/pages.css">
+  <style>.folder { margin: 22px 0 6px; font-weight: 600; color: var(--muted); font-size: 12px; } .row .acts { visibility: hidden; } .row:hover .acts { visibility: visible; } .row input { flex: 1; }</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Bookmarks</h1>
+    <p class="lead">Stored in <code>~/.virk/data/bookmarks.json</code>. <kbd>⌘D</kbd> bookmarks the current page. Import from Chrome and others in <a href="virk://settings/#data">Settings › Data</a>.</p>
+    <div class="toolbar"><input type="search" id="q" placeholder="Search bookmarks" autofocus></div>
+    <div id="list"></div>
+  </div>
+  <script>
+    async function load() {
+      const all = await virk.call('bookmarks')
+      const qq = q.value.toLowerCase()
+      const items = all.filter((b) => !qq || (b.title || '').toLowerCase().includes(qq) || b.url.toLowerCase().includes(qq) || (b.folder || '').toLowerCase().includes(qq))
+      const groups = new Map()
+      for (const b of items) { const f = b.folder || 'Unsorted'; if (!groups.has(f)) groups.set(f, []); groups.get(f).push(b) }
+      list.replaceChildren()
+      for (const [f, bs] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+        list.append(Object.assign(document.createElement('div'), { className: 'folder', textContent: f + ' (' + bs.length + ')' }))
+        const panel = document.createElement('div'); panel.className = 'panel rows'
+        for (const b of bs) panel.append(row(b))
+        list.append(panel)
+      }
+      if (!items.length) list.innerHTML = '<div class="empty">No bookmarks yet.</div>'
+    }
+    function row(b) {
+      const r = document.createElement('div'); r.className = 'row'
+      const a = document.createElement('a'); a.className = 'grow ellip'; a.href = b.url; a.textContent = b.title || b.url; a.title = b.url
+      const acts = document.createElement('span'); acts.className = 'acts'
+      const edit = document.createElement('button'); edit.className = 'link'; edit.textContent = 'Edit'
+      const del = document.createElement('button'); del.className = 'link'; del.style.color = 'var(--danger)'; del.textContent = 'Delete'
+      del.onclick = async () => { await virk.call('bookmarkRemove', b.id); r.remove() }
+      edit.onclick = () => {
+        const t = Object.assign(document.createElement('input'), { value: b.title || '' })
+        const u = Object.assign(document.createElement('input'), { value: b.url })
+        const f = Object.assign(document.createElement('input'), { value: b.folder || '', placeholder: 'Folder' })
+        const save = Object.assign(document.createElement('button'), { className: 'primary', textContent: 'Save' })
+        save.onclick = async () => { await virk.call('bookmarkUpdate', b.id, { title: t.value, url: u.value, folder: f.value }); load() }
+        r.replaceChildren(t, u, f, save)
+      }
+      acts.append(edit, del); r.append(a, acts)
+      return r
+    }
+    q.oninput = load
+    load()
+  </script>
+</body>
+</html>

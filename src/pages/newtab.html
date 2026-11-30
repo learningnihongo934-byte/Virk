@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- Virk's new tab page. Rewrite it: Settings › Interface files › newtab.html,
+     or put your own newtab.html in ~/.virk/pages/. window.virk.call() works here
+     (e.g. virk.call('topSites', 8), virk.call('bookmarks'), virk.call('navigate', url)). -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="virk://newtab/pages.css">
+  <style>
+    body { min-height: 100vh; display: grid; place-items: center; }
+    main { width: min(640px, 90vw); text-align: center; margin-top: -8vh; }
+    .time { font-size: 64px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; line-height: 1; }
+    .date { color: var(--muted); margin-top: 8px; font-size: 14px; }
+    .sites { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 44px; }
+    .site { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 6px 10px; border-radius: 10px; color: var(--fg); }
+    .site:hover { background: var(--hover); text-decoration: none; }
+    .site .ic { width: 40px; height: 40px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); display: grid; place-items: center; font-weight: 600; color: var(--muted); }
+    .site .ic img { width: 20px; height: 20px; }
+    .site span { max-width: 100%; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="time" id="time"></div>
+    <div class="date" id="date"></div>
+    <div class="sites" id="sites"></div>
+  </main>
+  <script>
+    const tick = () => {
+      const d = new Date()
+      time.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+      date.textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
+    }
+    tick(); setInterval(tick, 5000)
+    virk.call('topSites', 8).then((list) => {
+      for (const s of list) {
+        let host = ''
+        try { host = new URL(s.url).hostname.replace(/^www\./, '') } catch { continue }
+        const a = document.createElement('a')
+        a.className = 'site'; a.href = s.url; a.title = s.title || host
+        const ic = document.createElement('div'); ic.className = 'ic'; ic.textContent = host[0].toUpperCase()
+        const img = new Image(); img.src = 'https://' + host + '/favicon.ico'
+        img.onload = () => ic.replaceChildren(img)
+        const label = document.createElement('span'); label.textContent = host
+        a.append(ic, label)
+        sites.append(a)
+      }
+    })
+  </script>
+</body>
+</html>

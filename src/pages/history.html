@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>History</title>
+  <link rel="stylesheet" href="virk://history/pages.css">
+  <style>.day { margin: 22px 0 6px; font-weight: 600; color: var(--muted); font-size: 12px; } .t { color: var(--muted); font-variant-numeric: tabular-nums; width: 64px; flex: none; } .row .x { visibility: hidden; } .row:hover .x { visibility: visible; }</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>History</h1>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search history" autofocus>
+      <button id="clear" class="danger">Clear all…</button>
+    </div>
+    <div id="list"></div>
+    <div style="text-align:center;margin-top:16px"><button id="more" hidden>Show more</button></div>
+  </div>
+  <script>
+    let items = [], limit = 300
+    const fmtDay = (t) => { const d = new Date(t), now = new Date(); const y = new Date(now); y.setDate(now.getDate() - 1)
+      if (d.toDateString() === now.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'
+      return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) }
+    async function load() {
+      items = await virk.call('history', { q: q.value, limit })
+      list.replaceChildren()
+      let day = '', panel = null
+      for (const h of items) {
+        const dd = fmtDay(h.last)
+        if (dd !== day) { day = dd; list.append(Object.assign(document.createElement('div'), { className: 'day', textContent: dd })); panel = document.createElement('div'); panel.className = 'panel rows'; list.append(panel) }
+        const row = document.createElement('div'); row.className = 'row'
+        const t = document.createElement('span'); t.className = 't'; t.textContent = new Date(h.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+        const a = document.createElement('a'); a.className = 'grow ellip'; a.href = h.url; a.textContent = h.title || h.url; a.title = h.url
+        const host = document.createElement('span'); host.className = 'muted ellip'; host.style.maxWidth = '220px'; try { host.textContent = new URL(h.url).hostname.replace(/^www\./, '') } catch {}
+        const x = document.createElement('button'); x.className = 'link x'; x.textContent = 'Remove'; x.onclick = async () => { await virk.call('historyRemove', h.url); row.remove() }
+        row.append(t, a, host, x); panel.append(row)
+      }
+      if (!items.length) list.innerHTML = '<div class="empty">Nothing here.</div>'
+      more.hidden = items.length < limit
+    }
+    q.oninput = () => { clearTimeout(q.t); q.t = setTimeout(load, 120) }
+    more.onclick = () => { limit += 300; load() }
+    clear.onclick = async () => { if (confirm('Delete all browsing history? This cannot be undone.')) { await virk.call('historyClear'); load() } }
+    load()
+  </script>
+</body>
+</html>
